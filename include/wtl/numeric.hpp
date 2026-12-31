@@ -19,7 +19,7 @@ namespace wtl {
 /////////1/////////2/////////3/////////4/////////5/////////6/////////7/////////
 
 inline bool approx(double x, double y, double epsilon) {
-    return std::abs(x - y) < epsilon;
+    return std::abs(x - y) <= epsilon;
 }
 
 inline bool approx(double x, double y) {
@@ -135,6 +135,7 @@ typename V::value_type sum(const V& v) {return sum(begin(v), end(v));}
 template <class Iter> inline
 typename Iter::value_type kahan_sum(Iter begin_, const Iter end_) {
     using T = typename Iter::value_type;
+    if (begin_ == end_) {return T{};}
     T result = *begin_;
     T left_behind = 0;
     while (++begin_ != end_) {
@@ -160,29 +161,32 @@ typename V::value_type prod(const V& v) {return prod(begin(v), end(v));}
 template <class Iter> inline
 double mean(const Iter begin_, const Iter end_) {
     double x = sum(begin_, end_);
-    return x /= std::distance(begin_, end_);
+    return x /= static_cast<double>(std::distance(begin_, end_));
 }
 template <class V> inline
 double mean(const V& v) {
     double x = sum(v);
-    return x /= wtl::ssize(v);
+    return x /= static_cast<double>(std::size(v));
 }
 
 
 // geometric (multiplicative) mean
 template <class Iter> inline
 double geomean(const Iter begin_, const Iter end_) {
-    return std::pow(prod(begin_, end_), 1.0 / std::distance(begin_, end_));
+    if (std::distance(begin_, end_) == 0) return std::numeric_limits<double>::quiet_NaN();
+    return std::pow(prod(begin_, end_), 1.0 / static_cast<double>(std::distance(begin_, end_)));
 }
 template <class V> inline
 double geomean(const V& v) {
-    return std::pow(prod(v), 1.0 / wtl::ssize(v));
+    if (std::empty(v)) return std::numeric_limits<double>::quiet_NaN();
+    return std::pow(prod(v), 1.0 / static_cast<double>(std::size(v)));
 }
 
 
 // median
 template <class RandIter> inline
 double median(const RandIter begin_, const RandIter end_) {
+    if (std::distance(begin_, end_) == 0) return std::numeric_limits<double>::quiet_NaN();
     const auto n = std::distance(begin_, end_);
     const RandIter mid = begin_ + (n / 2); // larger one if n is even
     std::nth_element(begin_, mid, end_);
@@ -219,12 +223,12 @@ typename V::value_type devsq(const V& v, typename V::value_type theta=0) {
 template <class Iter> inline
 double qmean(const Iter begin_, const Iter end_, typename Iter::value_type theta=0) {
     double x = devsq(begin_, end_, theta);
-    return x /= std::distance(begin_, end_);
+    return x /= static_cast<double>(std::distance(begin_, end_));
 }
 template <class V> inline
 double qmean(const V& v, typename V::value_type theta=0) {
     double x = devsq(v, theta);
-    return x /= wtl::ssize(v);
+    return x /= static_cast<double>(std::size(v));
 }
 
 
@@ -242,6 +246,7 @@ double rmsd(const V& v, typename V::value_type theta=0) {
 // variance
 template <class Iter> inline
 double var(const Iter begin_, const Iter end_, bool unbiased=true) {
+    if (std::distance(begin_, end_) == 0) return std::numeric_limits<double>::quiet_NaN();
     auto denom = std::distance(begin_, end_);
     if (unbiased) {--denom;}
     double s = devsq(begin_, end_, mean(begin_, end_));
@@ -249,6 +254,7 @@ double var(const Iter begin_, const Iter end_, bool unbiased=true) {
 }
 template <class V> inline
 double var(const V& v, bool unbiased=true) {
+    if (std::empty(v)) return std::numeric_limits<double>::quiet_NaN();
     auto denom = wtl::ssize(v);
     if (unbiased) {--denom;}
     double s = devsq(v, mean(v));
@@ -304,9 +310,9 @@ double sem(const Iter begin_, const Iter end_, ptrdiff_t N=0) {
     double fpc(1.0);
     if (N > 0) {
         if (N < n) {throw std::range_error("N<n in sem()");}
-        fpc = (N - n) * (1.0 / (N - 1));
+        fpc = static_cast<double>(N - n) * (1.0 / static_cast<double>(N - 1));
     }
-    return std::sqrt(fpc * var(begin_, end_) / n);
+    return std::sqrt(fpc * var(begin_, end_) / static_cast<double>(n));
 }
 template <class V> inline
 double sem(const V& v, ptrdiff_t N=0) {return sem(begin(v), end(v), N);}
